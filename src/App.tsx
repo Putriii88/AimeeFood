@@ -7,7 +7,6 @@ import React, { useState, useEffect } from 'react';
 import { ShoppingBag, ChevronRight, Sparkles, Plus, AlertCircle, Heart, Star, ArrowRight, MapPin, FileText } from 'lucide-react';
 import { Product, CartItem, Order, AppView, OrderStatus, ProductCategory, PackageType, Ingredient } from './types';
 import { INITIAL_PRODUCTS, INITIAL_INGREDIENTS } from './data';
-import { db, handleFirestoreError, OperationType, collection, doc, setDoc, updateDoc, onSnapshot } from './lib/firebase';
 import Header from './components/Header';
 import ProductCard from './components/ProductCard';
 import CartDrawer from './components/CartDrawer';
@@ -63,12 +62,6 @@ export default function App() {
     setIsAdminUnlocked(true);
     localStorage.setItem('aimee_admin_unlocked', 'true');
   };
-  
-  // Firebase configuration/integration states
-  const [useFirebase, setUseFirebase] = useState<boolean>(() => {
-    return localStorage.getItem('aimee_use_firebase') === 'true';
-  });
-  const [isMigrating, setIsMigrating] = useState(false);
 
   // Notification banner state
   const [notification, setNotification] = useState<{ text: string; type: 'success' | 'info' } | null>(null);
@@ -136,125 +129,7 @@ export default function App() {
     };
   }, [products, ingredients, orders]);
 
-  // Helper to run any Firestore operations safely with automatic fallback
-  const runFirebaseOp = async (
-    op: () => Promise<void>,
-    operationType: OperationType,
-    path: string
-  ) => {
-    if (!useFirebase) return;
-    try {
-      await op();
-    } catch (error: any) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      
-      // Log the exact Firestore Error in the required standard JSON format
-      const errInfo = {
-        error: errorMessage,
-        authInfo: {
-          userId: null,
-          email: null,
-          emailVerified: null,
-          isAnonymous: null,
-          tenantId: null,
-          providerInfo: []
-        },
-        operationType,
-        path
-      };
-      console.error('Firestore Error: ', JSON.stringify(errInfo));
 
-      // Gracefully deactivate Firebase sync and fall back to Local Storage
-      setUseFirebase(false);
-      localStorage.setItem('aimee_use_firebase', 'false');
-      
-      triggerNotification(
-        `Koneksi Cloud Firestore gagal (${errorMessage}). Beralih otomatis ke mode offline (Local Storage).`,
-        'info'
-      );
-    }
-  };
-
-  // Real-time Firebase Sync listeners with automatic offline fallback
-  useEffect(() => {
-    if (!useFirebase) return;
-
-    let active = true;
-
-    const handleSyncError = (error: any, path: string) => {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      
-      // Log the exact Firestore Error in the required standard JSON format
-      const errInfo = {
-        error: errorMessage,
-        authInfo: {
-          userId: null,
-          email: null,
-          emailVerified: null,
-          isAnonymous: null,
-          tenantId: null,
-          providerInfo: []
-        },
-        operationType: OperationType.GET,
-        path
-      };
-      console.error('Firestore Error: ', JSON.stringify(errInfo));
-
-      if (active) {
-        setUseFirebase(false);
-        localStorage.setItem('aimee_use_firebase', 'false');
-        triggerNotification(
-          `Koneksi Cloud Firestore gagal (${errorMessage}). Beralih otomatis ke mode offline (Local Storage).`,
-          'info'
-        );
-      }
-    };
-
-    // 1. Listen to products
-    const unsubProducts = onSnapshot(collection(db, 'products'), (snapshot) => {
-      const items: Product[] = [];
-      snapshot.forEach((doc) => {
-        items.push({ id: doc.id, ...doc.data() } as Product);
-      });
-      if (items.length > 0) {
-        setProducts(items);
-      }
-    }, (error) => {
-      handleSyncError(error, 'products');
-    });
-
-    // 2. Listen to ingredients
-    const unsubIngredients = onSnapshot(collection(db, 'ingredients'), (snapshot) => {
-      const items: Ingredient[] = [];
-      snapshot.forEach((doc) => {
-        items.push({ id: doc.id, ...doc.data() } as Ingredient);
-      });
-      if (items.length > 0) {
-        setIngredients(items);
-      }
-    }, (error) => {
-      handleSyncError(error, 'ingredients');
-    });
-
-    // 3. Listen to orders
-    const unsubOrders = onSnapshot(collection(db, 'orders'), (snapshot) => {
-      const items: Order[] = [];
-      snapshot.forEach((doc) => {
-        items.push({ id: doc.id, ...doc.data() } as Order);
-      });
-      items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setOrders(items);
-    }, (error) => {
-      handleSyncError(error, 'orders');
-    });
-
-    return () => {
-      active = false;
-      unsubProducts();
-      unsubIngredients();
-      unsubOrders();
-    };
-  }, [useFirebase]);
 
   const handleUnlockOrder = (orderId: string) => {
     setUnlockedOrderIds((prev) => {
@@ -319,27 +194,12 @@ export default function App() {
     // 1. Add order to state
     setOrders((prevOrders) => [newOrder, ...prevOrders]);
     
-    await runFirebaseOp(
-      async () => {
-        await setDoc(doc(db, 'orders', newOrder.id), newOrder);
-      },
-      OperationType.WRITE,
-      `orders/${newOrder.id}`
-    );
-
     // 2. Decrement inventory stock of purchased products in real time
     setProducts((prevProducts) =>
       prevProducts.map((prod) => {
         const cartItem = newOrder.items.find((item) => item.product.id === prod.id);
         if (cartItem) {
           const nextStock = Math.max(0, prod.stock - cartItem.quantity);
-          runFirebaseOp(
-            async () => {
-              await updateDoc(doc(db, 'products', prod.id), { stock: nextStock });
-            },
-            OperationType.UPDATE,
-            `products/${prod.id}`
-          );
           return { ...prod, stock: nextStock };
         }
         return prod;
@@ -369,36 +229,15 @@ export default function App() {
   // Merchant administrative functions
   const handleAddProduct = async (newProduct: Product) => {
     setProducts((prev) => [newProduct, ...prev]);
-    await runFirebaseOp(
-      async () => {
-        await setDoc(doc(db, 'products', newProduct.id), newProduct);
-      },
-      OperationType.WRITE,
-      `products/${newProduct.id}`
-    );
   };
 
   const handleUpdateProduct = async (updatedProduct: Product) => {
     setProducts((prev) => prev.map((p) => p.id === updatedProduct.id ? updatedProduct : p));
-    await runFirebaseOp(
-      async () => {
-        await setDoc(doc(db, 'products', updatedProduct.id), updatedProduct);
-      },
-      OperationType.WRITE,
-      `products/${updatedProduct.id}`
-    );
   };
 
   const handleUpdateStock = async (productId: string, newStock: number) => {
     setProducts((prev) =>
       prev.map((p) => (p.id === productId ? { ...p, stock: newStock } : p))
-    );
-    await runFirebaseOp(
-      async () => {
-        await updateDoc(doc(db, 'products', productId), { stock: newStock });
-      },
-      OperationType.UPDATE,
-      `products/${productId}`
     );
   };
 
@@ -406,100 +245,20 @@ export default function App() {
     setOrders((prevOrders) =>
       prevOrders.map((ord) => (ord.id === orderId ? { ...ord, status } : ord))
     );
-    await runFirebaseOp(
-      async () => {
-        await updateDoc(doc(db, 'orders', orderId), { status });
-      },
-      OperationType.UPDATE,
-      `orders/${orderId}`
-    );
   };
 
   // Raw Ingredients CRUD functions
   const handleAddIngredient = async (newIng: Ingredient) => {
     setIngredients((prev) => [newIng, ...prev]);
-    await runFirebaseOp(
-      async () => {
-        await setDoc(doc(db, 'ingredients', newIng.id), newIng);
-      },
-      OperationType.WRITE,
-      `ingredients/${newIng.id}`
-    );
   };
 
   const handleUpdateIngredient = async (updatedIng: Ingredient) => {
     setIngredients((prev) => prev.map((ing) => ing.id === updatedIng.id ? updatedIng : ing));
-    await runFirebaseOp(
-      async () => {
-        await setDoc(doc(db, 'ingredients', updatedIng.id), updatedIng);
-      },
-      OperationType.WRITE,
-      `ingredients/${updatedIng.id}`
-    );
   };
 
   const handleUpdateIngredientStock = async (ingId: string, newStock: number) => {
     setIngredients((prev) =>
       prev.map((ing) => (ing.id === ingId ? { ...ing, stock: newStock } : ing))
-    );
-    await runFirebaseOp(
-      async () => {
-        await updateDoc(doc(db, 'ingredients', ingId), { stock: newStock });
-      },
-      OperationType.UPDATE,
-      `ingredients/${ingId}`
-    );
-  };
-
-  // Firebase integration helper functions
-  const handleMigrateToFirebase = async () => {
-    setIsMigrating(true);
-    try {
-      // 1. Write all products
-      for (const prod of products) {
-        await setDoc(doc(db, 'products', prod.id), prod);
-      }
-      // 2. Write all ingredients
-      for (const ing of ingredients) {
-        await setDoc(doc(db, 'ingredients', ing.id), ing);
-      }
-      // 3. Write all current orders
-      for (const ord of orders) {
-        await setDoc(doc(db, 'orders', ord.id), ord);
-      }
-      setUseFirebase(true);
-      localStorage.setItem('aimee_use_firebase', 'true');
-      triggerNotification("Migrasi data & Aktivasi Cloud Firestore real-time berhasil!", "success");
-    } catch (err: any) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      const errInfo = {
-        error: errorMessage,
-        authInfo: {
-          userId: null,
-          email: null,
-          emailVerified: null,
-          isAnonymous: null,
-          tenantId: null,
-          providerInfo: []
-        },
-        operationType: OperationType.WRITE,
-        path: 'migration'
-      };
-      console.error('Firestore Error: ', JSON.stringify(errInfo));
-      triggerNotification(`Gagal migrasi ke Firebase: ${errorMessage}`, "info");
-    } finally {
-      setIsMigrating(false);
-    }
-  };
-
-  const handleToggleFirebase = (active: boolean) => {
-    setUseFirebase(active);
-    localStorage.setItem('aimee_use_firebase', active ? 'true' : 'false');
-    triggerNotification(
-      active 
-        ? "Berhasil terhubung ke database Cloud Firestore real-time!" 
-        : "Beralih kembali ke mode offline (Local Storage).", 
-      "info"
     );
   };
 
@@ -787,10 +546,6 @@ export default function App() {
               onAddIngredient={handleAddIngredient}
               onUpdateIngredient={handleUpdateIngredient}
               onUpdateIngredientStock={handleUpdateIngredientStock}
-              useFirebase={useFirebase}
-              onMigrateToFirebase={handleMigrateToFirebase}
-              isMigrating={isMigrating}
-              onToggleFirebase={handleToggleFirebase}
             />
           ) : (
             <AdminAccessLock

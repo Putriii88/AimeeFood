@@ -25,12 +25,6 @@ interface PoSDashboardProps {
   onAddIngredient: (ingredient: Ingredient) => void;
   onUpdateIngredient: (ingredient: Ingredient) => void;
   onUpdateIngredientStock: (ingredientId: string, newStock: number) => void;
-  
-  // Firebase migration controls
-  useFirebase: boolean;
-  onMigrateToFirebase: () => Promise<void>;
-  isMigrating: boolean;
-  onToggleFirebase: (active: boolean) => void;
 }
 
 export default function PoSDashboard({
@@ -43,14 +37,10 @@ export default function PoSDashboard({
   onUpdateOrderStatus,
   onAddIngredient,
   onUpdateIngredient,
-  onUpdateIngredientStock,
-  useFirebase,
-  onMigrateToFirebase,
-  isMigrating,
-  onToggleFirebase
+  onUpdateIngredientStock
 }: PoSDashboardProps) {
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'ingredients' | 'firebase'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'ingredients'>('orders');
 
   // Product Form State (Handles both ADD and EDIT modes)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -245,19 +235,6 @@ export default function PoSDashboard({
             Kelola pesanan, pantau ketersediaan menu sehat, edit dan buat stok bahan baku dapur secara real-time cloud database.
           </p>
         </div>
-
-        {/* Database Connection Status Bar */}
-        <div className="flex items-center space-x-2 bg-white rounded border border-slate-200 px-3 py-1.5 self-start md:self-auto shadow-2xs">
-          <span className={`h-2.5 w-2.5 rounded-full ${useFirebase ? 'bg-green-500' : 'bg-amber-500'} animate-ping`} />
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-            Sistem Database:
-          </span>
-          <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-            useFirebase ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-800'
-          }`}>
-            {useFirebase ? 'Google Firestore (Real-Time)' : 'Lokal (Offline)'}
-          </span>
-        </div>
       </div>
 
       {/* THREE ANALYTICS SUMMARY CARDS */}
@@ -352,20 +329,6 @@ export default function PoSDashboard({
               !
             </span>
           )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('firebase')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer border ${
-            activeTab === 'firebase'
-              ? useFirebase 
-                ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
-                : 'bg-amber-600 border-amber-600 text-white shadow-xs'
-              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
-          }`}
-        >
-          <Database className="h-4 w-4" />
-          <span>Database & Migrasi Cloud</span>
         </button>
       </div>
 
@@ -973,103 +936,6 @@ export default function PoSDashboard({
                   {editingIngredient ? 'Simpan Perubahan Bahan' : 'Simpan & Tambah Bahan'}
                 </button>
               </form>
-            </div>
-
-          </div>
-        )}
-
-        {/* ================== TAB 4: DATABASE & MIGRATION ================== */}
-        {activeTab === 'firebase' && (
-          <div className="max-w-4xl mx-auto bg-white rounded border border-slate-200 p-6 shadow-xs space-y-6">
-            
-            {/* Database Cloud Explanatory Banner */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-slate-100 pb-5 gap-4">
-              <div className="flex items-center space-x-3">
-                <div className="h-12 w-12 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center flex-shrink-0 shadow-3xs">
-                  <Cloud className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                    Integrasi Cloud Database Real-time
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Hubungkan data transaksi, menu, dan stock bahan baku UMKM Anda langsung ke server Google Cloud Firestore.
-                  </p>
-                </div>
-              </div>
-
-              {/* Status Toggle Button */}
-              <div className="flex items-center space-x-3">
-                <button
-                  onClick={() => onToggleFirebase(!useFirebase)}
-                  className={`px-4 py-2 rounded-xl text-xs font-black cursor-pointer uppercase transition tracking-wider border ${
-                    useFirebase 
-                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' 
-                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                  }`}
-                >
-                  {useFirebase ? '✓ DATABASE ONLINE' : '✖ DATABASE OFFLINE'}
-                </button>
-              </div>
-            </div>
-
-            {/* Core Info Alert box */}
-            <div className="rounded border border-dashed border-slate-200 bg-slate-50/50 p-4 space-y-2.5">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Database className="h-4 w-4 text-emerald-600" />
-                <span>Kenapa Menggunakan Real-Time Cloud Firestore?</span>
-              </h3>
-              <ul className="list-disc pl-5 text-[11px] text-slate-500 space-y-1.5 font-medium leading-relaxed">
-                <li>
-                  <strong className="text-slate-800">Sinkronisasi Instan Antar Perangkat:</strong> Ketika Anda mengubah harga, nama menu, atau mengupdate stock bahan di sini, perubahan tersebut akan langsung ter-render di halaman pembeli (Webstore) detik itu juga tanpa perlu me-refresh halaman!
-                </li>
-                <li>
-                  <strong className="text-slate-800">Pesanan Pelanggan Masuk Real-Time:</strong> Saat pelanggan menekan tombol Checkout di Webstore, invoice akan langsung muncul di panel "Antrean Pesanan Masuk" di dashboard admin Anda secara instan dan otomatis!
-                </li>
-                <li>
-                  <strong className="text-slate-800">Pelacakan Status Pengiriman Real-Time:</strong> Mengklik tombol "Kemas", "Kirim", atau "Tiba" di dashboard ini akan langsung merubah peta dan status kurir di halaman "Lacak Pesanan" milik pembeli secara real-time!
-                </li>
-              </ul>
-            </div>
-
-            {/* One-Click Migration Module */}
-            <div className="border border-slate-200 rounded-xl p-5 space-y-4 bg-gradient-to-br from-slate-50/20 via-white to-emerald-50/10">
-              <div className="space-y-1.5">
-                <h3 className="text-xs font-extrabold text-emerald-950 uppercase tracking-wider">
-                  Satu-Klik Migrasi Data & Aktivasi Real-Time
-                </h3>
-                <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                  Modul ini akan menyalin seluruh data lokal Anda (termasuk daftar 8 menu diet default, 8 bahan baku awal, serta semua histori penjualan) langsung ke Cloud Firestore. Seketika setelah berhasil, sistem real-time database akan diaktifkan secara otomatis.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between p-3.5 bg-emerald-50/40 rounded border border-emerald-100/60 gap-4">
-                <div className="text-[11px] text-emerald-900 font-semibold space-y-0.5">
-                  <p>✔ Menyalin <strong className="font-extrabold text-emerald-950">{products.length} Menu Hidangan</strong></p>
-                  <p>✔ Menyalin <strong className="font-extrabold text-emerald-950">{ingredients.length} Bahan Baku Dapur</strong></p>
-                  <p>✔ Menyalin <strong className="font-extrabold text-emerald-950">{orders.length} Histori Transaksi</strong></p>
-                </div>
-
-                <button
-                  onClick={onMigrateToFirebase}
-                  disabled={isMigrating}
-                  className={`px-5 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center space-x-2 shadow-xs transition cursor-pointer ${
-                    isMigrating 
-                      ? 'bg-slate-400 text-white cursor-not-allowed'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-100'
-                  }`}
-                >
-                  <RefreshCw className={`h-4 w-4 ${isMigrating ? 'animate-spin' : ''}`} />
-                  <span>{isMigrating ? 'Sedang Migrasi Data...' : 'Mulai Migrasi Data Sekarang'}</span>
-                </button>
-              </div>
-
-              {useFirebase && (
-                <div className="rounded bg-green-50 border border-green-200 p-3 text-[11px] text-green-800 font-extrabold flex items-center gap-1.5 uppercase tracking-wider">
-                  <Check className="h-4 w-4" />
-                  <span>Database Cloud Real-Time Saat Ini Aktif. Semua data Anda aman disinkronisasikan!</span>
-                </div>
-              )}
             </div>
 
           </div>
