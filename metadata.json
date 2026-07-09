@@ -1,0 +1,6 @@
+{
+  "name": "Aimee Food - PoS & Webstore",
+  "description": "Aplikasi Point of Sale (PoS) dan Webstore UMKM Makanan Sehat Salad dan Kukusan Aimee Food, lengkap dengan keranjang belanja, invoice pembelian/penjualan, dan pelacakan pengiriman real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

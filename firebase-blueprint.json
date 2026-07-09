@@ -1,0 +1,34 @@
+{
+  "collections": {
+    "products": {
+      "id": "string",
+      "name": "string",
+      "category": "string",
+      "price": "number",
+      "image": "string",
+      "description": "string",
+      "packageType": "string",
+      "stock": "number"
+    },
+    "ingredients": {
+      "id": "string",
+      "name": "string",
+      "stock": "number",
+      "unit": "string",
+      "minStock": "number"
+    },
+    "orders": {
+      "id": "string",
+      "customerName": "string",
+      "phone": "string",
+      "address": "string",
+      "totalPrice": "number",
+      "totalQuantity": "number",
+      "paymentMethod": "string",
+      "status": "string",
+      "createdAt": "string",
+      "accessCode": "string",
+      "items": "array"
+    }
+  }
+}
