@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Product, Order, OrderStatus, ProductCategory, PackageType, Ingredient } from '../types';
 import { formatRupiah } from '../data';
+import FinanceReport from './FinanceReport';
 
 interface PoSDashboardProps {
   products: Product[];
@@ -40,13 +41,14 @@ export default function PoSDashboard({
   onUpdateIngredientStock
 }: PoSDashboardProps) {
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'ingredients'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'ingredients' | 'finance'>('orders');
 
   // Product Form State (Handles both ADD and EDIT modes)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [newProdName, setNewProdName] = useState('');
   const [newProdCategory, setNewProdCategory] = useState<ProductCategory>('Salad');
   const [newProdPrice, setNewProdPrice] = useState<number | ''>('');
+  const [newProdCostPrice, setNewProdCostPrice] = useState<number | ''>('');
   const [newProdPkgType, setNewProdPkgType] = useState<PackageType>('Paket 1');
   const [newProdStock, setNewProdStock] = useState<number | ''>('');
   const [newProdDesc, setNewProdDesc] = useState('');
@@ -85,6 +87,7 @@ export default function PoSDashboard({
     setNewProdName(prod.name);
     setNewProdCategory(prod.category);
     setNewProdPrice(prod.price);
+    setNewProdCostPrice(prod.costPrice || '');
     setNewProdPkgType(prod.packageType);
     setNewProdStock(prod.stock);
     setNewProdDesc(prod.description);
@@ -95,6 +98,7 @@ export default function PoSDashboard({
     setEditingProduct(null);
     setNewProdName('');
     setNewProdPrice('');
+    setNewProdCostPrice('');
     setNewProdStock('');
     setNewProdDesc('');
     setNewProdImage('');
@@ -121,6 +125,7 @@ export default function PoSDashboard({
         name: newProdName.trim(),
         category: newProdCategory,
         price: Number(newProdPrice),
+        costPrice: newProdCostPrice !== '' ? Number(newProdCostPrice) : undefined,
         image: finalImage,
         description: newProdDesc.trim() || 'Menu sehat dan bergizi pilihan terbaik dari dapur Aimee Food.',
         packageType: newProdPkgType,
@@ -136,6 +141,7 @@ export default function PoSDashboard({
         name: newProdName.trim(),
         category: newProdCategory,
         price: Number(newProdPrice),
+        costPrice: newProdCostPrice !== '' ? Number(newProdCostPrice) : undefined,
         image: finalImage,
         description: newProdDesc.trim() || 'Menu sehat dan bergizi pilihan terbaik dari dapur Aimee Food.',
         packageType: newProdPkgType,
@@ -146,6 +152,7 @@ export default function PoSDashboard({
       // Reset
       setNewProdName('');
       setNewProdPrice('');
+      setNewProdCostPrice('');
       setNewProdStock('');
       setNewProdDesc('');
       setNewProdImage('');
@@ -329,6 +336,18 @@ export default function PoSDashboard({
               !
             </span>
           )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('finance')}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer border ${
+            activeTab === 'finance'
+              ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+          }`}
+        >
+          <TrendingUp className="h-4 w-4" />
+          <span>Laporan Keuangan</span>
         </button>
       </div>
 
@@ -704,7 +723,7 @@ export default function PoSDashboard({
                 {/* Pricing & Stock Grid */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Harga (IDR)</label>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Harga Jual (IDR)</label>
                     <input
                       type="number"
                       required
@@ -725,6 +744,19 @@ export default function PoSDashboard({
                       className="block w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
+                </div>
+
+                {/* Harga Pokok */}
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Harga Pokok (HPP) (IDR) (Opsional)</label>
+                  <input
+                    type="number"
+                    placeholder="25000"
+                    value={newProdCostPrice}
+                    onChange={(e) => setNewProdCostPrice(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="block w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+                  />
+                  <p className="text-[9px] text-slate-400">Digunakan untuk menghitung profit pada Laporan Keuangan.</p>
                 </div>
 
                 {/* Description */}
@@ -939,6 +971,11 @@ export default function PoSDashboard({
             </div>
 
           </div>
+        )}
+
+        {/* ================== TAB 4: FINANCE REPORT ================== */}
+        {activeTab === 'finance' && (
+          <FinanceReport orders={orders} products={products} />
         )}
 
       </div>

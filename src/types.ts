@@ -12,6 +12,7 @@ export interface Product {
   name: string;
   category: ProductCategory;
   price: number;
+  costPrice?: number;
   image: string;
   description: string;
   packageType: PackageType;
